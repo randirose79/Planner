@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BiniEuni Planner</title>
+<style>
+/* VOICE: 조용한 종이 플래너
+   IDEA: 스프링 노트 한 장을 화면 한 페이지에 그대로
+   PICTURE: 좌 TASK · 우 10분 칸 TIME TABLE, 과목색으로 칠함
+   COLOUR/TYPE: 종이 흰색 + 먹선, 과목 14색 / Jost + 고운돋움
+   LAYOUT: 화면 높이에 꽉 맞춘 한 장, 스크롤 없음 */
+:root{color-scheme:light dark;--bg:#e9e7e2;--paper:#fdfcf9;--ink:#2a2b2e;--soft:#8b8c90;--line:#c9c8c3;--dot:#b9b8b2}
+@media(prefers-color-scheme:dark){:root{--bg:#151617;--paper:#202224;--ink:#e6e6e3;--soft:#8f9194;--line:#46484c;--dot:#55575b}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Gowun Dodum",system-ui,sans-serif;overflow:hidden}
+.lab{font-family:Jost,system-ui,sans-serif;font-weight:500;letter-spacing:.04em}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #4a7bd8;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.sheet{height:100vh;height:100dvh;max-width:760px;margin:0 auto;background:var(--paper);display:flex;flex-direction:column;padding:0 clamp(10px,2.5vw,26px) 10px;gap:8px;box-shadow:0 0 24px rgb(0 0 0/.1)}
+.rings{flex:none;height:14px;display:flex;justify-content:space-around;padding:0 4%}
+.rings i{width:7px;height:16px;border:2px solid #a9adb3;border-radius:5px;border-bottom:0;margin-top:-6px}
+.top{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}
+.dnav,.dday{display:flex;align-items:center;gap:2px}
+.dnav button{width:32px;height:32px;border:0;background:none;font-size:20px;border-radius:50%;padding:0}
+.dnav #today{width:auto;font-size:12px;padding:0 6px;border:1px solid var(--line);height:24px;border-radius:12px;margin-left:2px}
+.date{font-size:15px;white-space:nowrap}
+.dday input{border:0;border-bottom:1px solid var(--line);background:none;font-size:14px;padding:2px}
+#ddName{width:80px}#ddDate{width:122px;font-size:12px}
+.dday b{font:700 16px Jost;color:#d04a3a;white-space:nowrap;margin-left:4px}
+.wx{display:flex;margin-left:auto}
+.wx button{width:28px;height:28px;border:0;background:none;border-radius:50%;opacity:.3;padding:4px}
+.wx button.on{opacity:1;background:var(--bg)}
+.wx svg{width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:1.7}
+.box{flex:none;border:1.5px solid var(--ink);border-radius:14px;background-image:radial-gradient(var(--dot) 1.1px,transparent 1.3px);background-size:18px 18px;background-position:9px 9px}
+.box textarea{display:block;width:100%;border:0;background:none;resize:none;font-size:15px;line-height:18px;padding:8px 14px}
+.goal textarea{height:62px}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px}
+.task{display:flex;flex-direction:column;min-height:0}
+.task h3,.tt h3{margin:0;font-size:14px}
+#tasks{flex:1;min-height:0;display:grid;grid-template-rows:repeat(14,minmax(0,1fr))}
+.trow{display:grid;grid-template-columns:20px minmax(0,.75fr) minmax(0,1.4fr) auto;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.trow:has(.ck.on) .tx{text-decoration:line-through;color:var(--soft)}
+.ck{width:18px;height:18px;border:1.6px solid var(--ink);background:none;border-radius:2px;padding:0;position:relative}
+.ck.on::after{content:"";position:absolute;left:4px;top:0;width:5px;height:10px;border:solid var(--ink);border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}
+.subw{display:flex;align-items:center;gap:3px;height:100%;border-right:1.5px dashed var(--line)}
+.sw{flex:none;width:14px;height:14px;border-radius:50%;border:0;background:var(--c);padding:0;outline-offset:2px}
+.sw.sel{outline:2.5px solid var(--ink)}
+.trow input{border:0;background:none;padding:2px 1px;font-size:14px;width:100%}
+.trow .t{font:11px Jost;color:var(--soft);white-space:nowrap}
+.tt{border:1.5px solid var(--ink);border-radius:12px;padding:12px 6px 6px;position:relative;display:flex;flex-direction:column;min-height:0;margin-top:9px}
+.tt h3{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:var(--paper);padding:0 6px;font-weight:700;white-space:nowrap}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:20px repeat(6,minmax(0,1fr));grid-template-rows:repeat(24,minmax(0,1fr));touch-action:none;user-select:none;-webkit-user-select:none}
+.grid .h{font:10px Jost;text-align:right;padding-right:3px;color:var(--soft);border-right:1.5px dashed var(--line);display:flex;align-items:center;justify-content:flex-end}
+.grid .c{border-bottom:1px dashed var(--line);border-right:1px dashed var(--line)}
+.grid .c:nth-child(7n){border-right:0}
+.tbar{flex:none;display:flex;align-items:center;gap:4px;margin-top:5px;font-size:12px}
+.tbar b{font:700 16px Jost;margin-right:auto}
+.tbar button{height:26px;border:1px solid var(--line);background:none;border-radius:13px;padding:0 8px;font-size:12px;white-space:nowrap}
+.tbar button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.summ{display:flex;align-items:flex-start;padding:6px 10px 6px 14px;gap:6px}
+.summ .lab{font-size:13px;padding-top:2px}
+.summ textarea{height:40px;padding:0;flex:1}
+.summ button{flex:none;height:26px;border:1px solid var(--line);background:var(--paper);border-radius:13px;padding:0 8px;font-size:12px}
+@media(max-width:520px){.dday b{font-size:15px}.trow input{font-size:13px}.trow .t{font-size:10px}}
+@media(max-height:640px){.goal textarea{height:40px}.summ textarea{height:22px}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<div class="rings" aria-hidden="true"></div>
+<div class="top">
+  <div class="dnav"><span class="lab">DATE:</span><button id="prev" aria-label="이전 날">‹</button><span class="date" id="dateTx"></span><button id="next" aria-label="다음 날">›</button><button id="today">오늘</button></div>
+  <div class="dday"><span class="lab">D-DAY:</span><input id="ddName" placeholder="시험명"><input id="ddDate" type="date"><b id="ddTx"></b></div>
+  <div class="wx" id="wx"></div>
+</div>
+<div class="box goal"><textarea id="goal" placeholder="오늘의 목표 / 다짐"></textarea></div>
+<div class="main">
+<section class="task"><h3 class="lab">TASK:</h3><div id="tasks"></div></section>
+<section class="tt"><h3 class="lab">TIME TABLE</h3>
+<div class="grid" id="grid"></div>
+<div class="tbar"><b id="total">0:00</b><button id="eraser">지우개</button><button id="clear">비우기</button></div>
+</section>
+</div>
+<div class="box summ"><span class="lab">SUMMARY:</span><textarea id="summary" placeholder="오늘 하루 돌아보기"></textarea><button id="copy">복사</button></div>
+</div>
+<script>
+{
+const COLORS=['#e8685a','#f2a541','#e8cf3a','#5cb878','#4a90d9','#9b6fd1','#e47fb0','#3fb8b0','#8d8f94','#b5835a','#6a7fe0','#7cc04a','#d9534f','#4fb3e8'];
+const NT=14;
+const WX=[
+ '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+ '<circle cx="9" cy="9" r="3"/><path d="M9 2v2M2 9h2M4 4l1.4 1.4M14 4l-1.4 1.4"/><path d="M8 20h10a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1A3 3 0 0 0 8 20z"/>',
+ '<path d="M6 18h12a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 6 18z"/>',
+ '<path d="M6 15h12a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 6 15z"/><path d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/>',
+ '<path d="M6 13h12a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 6 13z"/><path d="M7 16v5M10 16v5M13 16v5M16 16v5"/>',
+ '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M10 4l2 2 2-2M10 20l2-2 2 2"/>'];
+const WXN=['맑음','구름 조금','흐림','비','소나기','눈'];
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const DOW='일월화수목금토';
+let cur=new Date();cur.setHours(0,0,0,0);
+let day,sel=0,erase=false;
+const blank=()=>({wx:-1,goal:'',sum:'',tasks:Array.from({length:NT},()=>({s:'',c:'',d:false})),cells:Array(144).fill(-1)});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+document.querySelector('.rings').innerHTML='<i></i>'.repeat(15);
+$('wx').innerHTML=WX.map((p,i)=>`<button data-i="${i}" aria-label="${WXN[i]}" title="${WXN[i]}"><svg viewBox="0 0 24 24">${p}</svg></button>`).join('');
+
+function load(){
+  day=store.get('sp:'+key(cur))||blank();
+  if(!day.tasks||day.tasks.length<NT)day.tasks=(day.tasks||[]).concat(Array.from({length:NT-(day.tasks||[]).length},()=>({s:'',c:'',d:false})));
+  $('dateTx').textContent=`${cur.getFullYear()}.${pad(cur.getMonth()+1)}.${pad(cur.getDate())} (${DOW[cur.getDay()]})`;
+  $('goal').value=day.goal;$('summary').value=day.sum;
+  renderTasks();renderGrid();renderWx();renderTotals();
+}
+function save(){if(!store.set('sp:'+key(cur),day))$('copy').textContent='저장 불가'}
+
+function renderWx(){document.querySelectorAll('#wx button').forEach(b=>b.classList.toggle('on',+b.dataset.i===day.wx))}
+$('wx').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;day.wx=day.wx===i?-1:i;renderWx();save()});
+
+function renderTasks(){
+  $('tasks').innerHTML=day.tasks.map((t,i)=>`<div class="trow" data-i="${i}">
+   <button class="ck${t.d?' on':''}" aria-label="완료"></button>
+   <span class="subw"><button class="sw${i===sel&&!erase?' sel':''}" style="--c:${COLORS[i]}" aria-label="${i+1}번 과목 선택"></button>
+<input class="sub tx" value="${esc(t.s)}" placeholder="과목"></span>
+   <input class="con tx" value="${esc(t.c)}" placeholder="할 일">
+   <span class="t" id="tm${i}"></span></div>`).join('');
+  renderCur();
+}
+$('tasks').addEventListener('click',e=>{
+  const r=e.target.closest('.trow');if(!r)return;const i=+r.dataset.i;
+  if(e.target.classList.contains('ck')){day.tasks[i].d=!day.tasks[i].d;e.target.classList.toggle('on');save()}
+  if(e.target.classList.contains('sw')){sel=i;erase=false;$('eraser').classList.remove('on');document.querySelectorAll('.sw').forEach((s,j)=>s.classList.toggle('sel',j===i));renderCur()}
+});
+$('tasks').addEventListener('input',e=>{
+  const r=e.target.closest('.trow');if(!r)return;const t=day.tasks[+r.dataset.i];
+  if(e.target.classList.contains('sub'))t.s=e.target.value;else t.c=e.target.value;
+  save();renderCur();renderTotals();
+});
+function renderCur(){}
+
+function renderGrid(){
+  let h='';
+  for(let r=0;r<24;r++){
+    h+=`<span class="h">${r+1}</span>`;
+    for(let c=0;c<6;c++){const k=r*6+c,v=day.cells[k];h+=`<span class="c" data-k="${k}" style="${v>=0?'background:'+COLORS[v]:''}"></span>`}
+  }
+  $('grid').innerHTML=h;
+}
+let painting=false,mode=null;
+function paint(el){
+  if(!el||!el.dataset||el.dataset.k===undefined)return;
+  const k=+el.dataset.k;
+  const v=mode;if(day.cells[k]===v)return;
+  day.cells[k]=v;el.style.background=v>=0?COLORS[v]:'';
+}
+const grid=$('grid');
+grid.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.c');if(!el)return;
+  const k=+el.dataset.k;
+  mode=erase?-1:(day.cells[k]===sel?-1:sel);
+  painting=true;paint(el);e.preventDefault();
+});
+window.addEventListener('pointermove',e=>{if(!painting)return;paint(document.elementFromPoint(e.clientX,e.clientY))});
+const stop=()=>{if(!painting)return;painting=false;save();renderTotals()};
+window.addEventListener('pointerup',stop);window.addEventListener('pointercancel',stop);
+
+$('eraser').onclick=()=>{erase=!erase;$('eraser').classList.toggle('on',erase);document.querySelectorAll('.sw').forEach((s,j)=>s.classList.toggle('sel',!erase&&j===sel));renderCur()};
+let armed=false;
+$('clear').onclick=()=>{
+  if(!armed){armed=true;$('clear').textContent='한번 더';setTimeout(()=>{armed=false;$('clear').textContent='비우기'},2500);return}
+  armed=false;$('clear').textContent='비우기';day.cells.fill(-1);renderGrid();save();renderTotals();
+};
+
+const hm=m=>`${Math.floor(m/60)}:${pad(m%60)}`;
+function renderTotals(){
+  const cnt=Array(NT).fill(0);let all=0;
+  day.cells.forEach(v=>{if(v>=0){cnt[v]++;all++}});
+  $('total').textContent=hm(all*10);
+  cnt.forEach((n,i)=>{const el=$('tm'+i);if(el)el.textContent=n?hm(n*10):''});
+}
+
+$('goal').oninput=e=>{day.goal=e.target.value;save()};
+$('summary').oninput=e=>{day.sum=e.target.value;save()};
+const shift=n=>{cur.setDate(cur.getDate()+n);load()};
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
+$('today').onclick=()=>{cur=new Date();cur.setHours(0,0,0,0);load()};
+
+const dd=store.get('sp:dday')||{n:'',d:''};
+$('ddName').value=dd.n;$('ddDate').value=dd.d;
+function renderDD(){
+  if(!dd.d){$('ddTx').textContent='';return}
+  const [y,m,d]=dd.d.split('-').map(Number);const t=new Date(y,m-1,d);
+  const diff=Math.round((t-cur)/864e5);
+  $('ddTx').textContent=diff>0?`D-${diff}`:diff===0?'D-DAY':`D+${-diff}`;
+}
+$('ddName').oninput=e=>{dd.n=e.target.value;store.set('sp:dday',dd)};
+$('ddDate').oninput=e=>{dd.d=e.target.value;store.set('sp:dday',dd);renderDD()};
+const _load=load;load=function(){_load();renderDD()};
+
+$('copy').onclick=async()=>{
+  const L=[`[${$('dateTx').textContent}] ${dd.n?dd.n+' '+$('ddTx').textContent:''}`];
+  if(day.goal)L.push('목표: '+day.goal);
+  day.tasks.forEach((t,i)=>{if(t.s||t.c)L.push(`${t.d?'☑':'☐'} ${t.s} - ${t.c} ${$('tm'+i).textContent}`)});
+  L.push('총 공부시간 '+$('total').textContent);
+  if(day.sum)L.push('정리: '+day.sum);
+  try{if(window.Android)Android.copy(L.join('\n'));else await navigator.clipboard.writeText(L.join('\n'));$('copy').textContent='복사됨'}catch(e){$('copy').textContent='복사 실패'}
+  setTimeout(()=>$('copy').textContent='복사',1500);
+};
+load();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Arrange files
+        run: |
+          mkdir -p flat
+          if [ -f BiniEuniPlanner.zip ]; then unzip -o -j BiniEuniPlanner.zip -d flat; fi
+          for f in settings.gradle build.gradle gradle.properties AndroidManifest.xml MainActivity.java strings.xml ic_launcher.xml index.html; do
+            if [ -f "$f" ]; then cp "$f" flat/; fi
+          done
+          P=proj
+          mkdir -p $P/src/main/java/com/binieuni/planner $P/src/main/assets $P/src/main/res/values $P/src/main/res/drawable
+          cp flat/settings.gradle flat/build.gradle flat/gradle.properties $P/
+          cp flat/AndroidManifest.xml $P/src/main/
+          cp flat/MainActivity.java $P/src/main/java/com/binieuni/planner/
+          cp flat/strings.xml $P/src/main/res/values/
+          cp flat/ic_launcher.xml $P/src/main/res/drawable/
+          cp flat/index.html $P/src/main/assets/
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - run: gradle assembleDebug
+        working-directory: proj
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BiniEuniPlanner-apk
+          path: proj/build/outputs/apk/debug/*.apk
